@@ -1,0 +1,15 @@
+name: Cek Source SHG01
+on: workflow_dispatch
+jobs:
+  cek:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download dan ekstrak
+        run: |
+          wget -q http://ad-dl02.4sh.jp/developers/oss/shg01/index_v2/download/SHG01_030004.tar.gz
+          mkdir src
+          tar -xzf SHG01_030004.tar.gz -C src
+      - name: Cari kernel dan defconfig
+        run: |
+          find src -maxdepth 4 -name Makefile -path '*kernel*'
+          find src -path '*arch/arm64/configs*' -name '*defconfig*'
