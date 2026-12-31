@@ -1,15 +1,40 @@
-name: Cek Source SHG01
+name: Build Kernel SHG01
 on: workflow_dispatch
 jobs:
-  cek:
-    runs-on: ubuntu-latest
+  build:
+    runs-on: ubuntu-22.04
     steps:
-      - name: Download dan ekstrak
+      - name: Install alat
         run: |
-          wget -q http://ad-dl02.4sh.jp/developers/oss/shg01/index_v2/download/SHG01_030004.tar.gz
-          mkdir src
-          tar -xzf SHG01_030004.tar.gz -C src
-      - name: Cari kernel dan defconfig
+          sudo apt-get update
+          sudo apt-get install -y bc bison flex libssl-dev libelf-dev python2 gcc-aarch64-linux-gnu gcc-arm-linux-gnueabi
+          sudo ln -sf /usr/bin/python2 /usr/local/bin/python
+
+      - name: Ambil source
         run: |
-          find src -maxdepth 4 -name Makefile -path '*kernel*'
-          find src -path '*arch/arm64/configs*' -name '*defconfig*'
+          wget -nv https://github.com/${{ github.repository }}/releases/download/source/SHG01_030004.tar.gz
+          mkdir kernel
+          tar -xzf SHG01_030004.tar.gz -C kernel --strip-components=4 SHG01_030004/LINUX/android/kernel/msm-4.19
+          rm SHG01_030004.tar.gz
+
+      - name: Ambil Clang
+        run: |
+          mkdir clang
+          wget -nv -O clang.tar.gz https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86/+archive/refs/heads/android11-release/clang-r383902b.tar.gz
+          tar -xzf clang.tar.gz -C clang
+
+      - name: Build
+        run: |
+          export PATH="$PWD/clang/bin:$PATH"
+          cd kernel
+          M="O=out ARCH=arm64 CC=clang CLANG_TRIPLE=aarch64-linux-gnu- CROSS_COMPILE=aarch64-linux-gnu- CROSS_COMPILE_ARM32=arm-linux-gnueabi- HOSTCFLAGS=-fcommon"
+          make $M vendor/banagher_defconfig
+          make $M -j$(nproc) Image.gz
+
+      - name: Upload hasil
+        uses: actions/upload-artifact@v4
+        with:
+          name: kernel-shg01
+          path: |
+            kernel/out/arch/arm64/boot/Image.gz
+            kernel/out/.config
